@@ -23,8 +23,21 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
-const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
+// Tolerate values pasted with surrounding spaces or quotes.
+const clean = (v) => (v || '').trim().replace(/^["']|["']$/g, '').trim()
+const SUPABASE_URL = clean(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL).replace(/\/+$/, '')
+const KEY = clean(process.env.SUPABASE_SERVICE_ROLE_KEY)
+
+// Non-secret facts about the key (the JWT's role and project ref), printed
+// on auth failures so a wrong key can be diagnosed without revealing it.
+function describeKey() {
+  try {
+    const payload = JSON.parse(Buffer.from(KEY.split('.')[1], 'base64url').toString('utf8'))
+    return `key role=${payload.role} ref=${payload.ref}, url host=${new URL(SUPABASE_URL).host}, key length=${KEY.length}`
+  } catch {
+    return `key is not a Supabase JWT (length=${KEY.length}, starts with "${KEY.slice(0, 3)}")`
+  }
+}
 const WORK_DIR = 'grading-work'
 // A submission left in 'grading' longer than this (a previous run crashed)
 // is treated as pending again.
@@ -46,7 +59,10 @@ async function rest(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const text = await res.text()
-  if (!res.ok) throw new Error(`${method} ${path} -> HTTP ${res.status}: ${text.slice(0, 300)}`)
+  if (!res.ok) {
+    const hint = res.status === 401 ? ` [${describeKey()}]` : ''
+    throw new Error(`${method} ${path} -> HTTP ${res.status}: ${text.slice(0, 300)}${hint}`)
+  }
   return text ? JSON.parse(text) : null
 }
 
