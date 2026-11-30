@@ -50,7 +50,9 @@ function die(msg) {
 
 if (!SUPABASE_URL || !KEY) die('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set')
 
-const headers = { apikey: KEY, Authorization: `Bearer ${KEY}` }
+// New-style Supabase secret keys (sb_secret_...) go in the apikey header
+// only; legacy service_role JWTs (eyJ...) also go in Authorization.
+const headers = KEY.startsWith('sb_') ? { apikey: KEY } : { apikey: KEY, Authorization: `Bearer ${KEY}` }
 
 async function rest(path, { method = 'GET', body } = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
