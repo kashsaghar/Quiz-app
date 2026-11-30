@@ -4,6 +4,7 @@ import { ArrowLeft, Search, ArrowUpDown } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import Spinner from '../components/Spinner'
 import TheoryResultReview from '../components/TheoryResultReview'
+import { requestRegrade } from '../utils/theoryStorage'
 
 const STATUS_BADGE = {
   pending: 'bg-slate-100 text-slate-600',
@@ -94,11 +95,9 @@ export default function TheoryExamResults() {
   const handleRegrade = async (submissionId) => {
     setRegrading(true)
     try {
-      await fetch('/api/grade-theory', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ submissionId }),
-      })
+      await requestRegrade(submissionId)
+    } catch (err) {
+      alert('Could not queue this submission for grading: ' + err.message)
     } finally {
       await load()
       setRegrading(false)

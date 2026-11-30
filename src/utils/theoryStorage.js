@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabaseClient'
 // uploadDiagramImages()'s quiz-id-first pattern.
 //
 // markingSchemeFile is optional -- without one, the grading function falls
-// back to having Gemini work out correct answers and mark allocation itself.
+// back to having the AI grader work out correct answers and mark allocation itself.
 export async function uploadTheoryExamFiles(examId, examPaperFile, markingSchemeFile) {
   const examPaperPath = `${examId}/paper.pdf`
   const { error: paperError } = await supabase.storage
@@ -50,11 +50,20 @@ export async function uploadStudentAnswerSheet(examId, submissionId, answerSheet
   if (attachError) throw attachError
 }
 
-// Fire-and-forget: asks the serverless grading function to grade a
-// submission. Failures here are non-fatal for the student (their answer
-// sheet is already saved) -- the teacher can retry grading from the results
-// page if this never completes.
+// Which grader handles theory submissions:
+//   'claude' (default) -- submissions stay "pending" in the database and a
+//     scheduled Claude task (see grading/GRADER_INSTRUCTIONS.md) picks them
+//     up and grades them every hour. No AI API key needed in this app.
+//   'gemini' -- the old behaviour: the browser calls /api/grade-theory right
+//     after upload, which grades instantly using GEMINI_API_KEY.
+export const GRADING_MODE = import.meta.env.VITE_GRADING_MODE === 'gemini' ? 'gemini' : 'claude'
+
+// Fire-and-forget: in Gemini mode, asks the serverless grading function to
+// grade a submission. In Claude mode this does nothing -- the submission is
+// already "pending" and the hourly Claude task will grade it. Failures here
+// are non-fatal for the student (their answer sheet is already saved).
 export async function triggerGrading(submissionId) {
+  if (GRADING_MODE !== 'gemini') return
   try {
     await fetch('/api/grade-theory', {
       method: 'POST',
@@ -64,4 +73,20 @@ export async function triggerGrading(submissionId) {
   } catch {
     // Ignored on purpose -- see comment above.
   }
+}
+
+// Teacher's "Grade now"/"Regrade" button. In Gemini mode this grades
+// immediately; in Claude mode it puts the submission back in the queue
+// (status -> pending) so the next hourly Claude run grades it.
+export async function requestRegrade(submissionId) {
+  if (GRADING_MODE === 'gemini') {
+    await fetch('/api/grade-theory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submissionId }),
+    })
+    return
+  }
+  const { error } = await supabase.rpc('request_theory_regrade', { p_submission_id: submissionId })
+  if (error) throw error
 }

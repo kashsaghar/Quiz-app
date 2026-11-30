@@ -68,7 +68,7 @@ export default function TheoryExamPage() {
       const submissionId = data[0].submission_id
 
       await uploadStudentAnswerSheet(examId, submissionId, answerFile)
-      triggerGrading(submissionId) // fire-and-forget; teacher can retry from the results page
+      triggerGrading(submissionId) // Gemini mode only; in Claude mode the hourly task picks it up
 
       setPhase('submitted')
     } catch (err) {

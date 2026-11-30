@@ -156,6 +156,18 @@ Full policies and comments are in [`supabase/theory_schema.sql`](./supabase/theo
    - `GEMINI_MODEL` (optional — defaults to `gemini-2.5-flash`; bump this if a newer/better Gemini model is available by the time you set this up)
 5. Redeploy. The `/api/grade-theory` serverless function is picked up automatically — no separate deployment step.
 
+### Grading with Claude instead of an API key (default)
+
+By default (`VITE_GRADING_MODE` unset or `claude`) the app does **not** call any AI when a student submits. The submission is saved as `pending`, and a Claude Code cloud scheduled task runs every hour:
+
+1. `node grading/claude-grader.mjs fetch` claims up to 10 pending submissions and downloads the exam paper, marking scheme and answer sheet for each.
+2. Claude reads the PDFs and grades each paper following [`grading/GRADER_INSTRUCTIONS.md`](./grading/GRADER_INSTRUCTIONS.md).
+3. `node grading/claude-grader.mjs save` writes marks and per-question feedback back to `theory_submissions`, in the same format the results page already shows.
+
+The teacher's "Regrade next run"/"Retry next run" button puts a paper back in the queue through the `request_theory_regrade()` RPC, so run [`supabase/claude_grading.sql`](./supabase/claude_grading.sql) once in the Supabase SQL Editor.
+
+The scheduled task needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set in its cloud environment, plus network access to your `*.supabase.co` host. No Gemini or Anthropic API key is needed. To go back to instant Gemini grading, set `VITE_GRADING_MODE=gemini` in Vercel and redeploy.
+
 ### Using it
 
 **As a teacher:** Dashboard → "New Theory Exam" → title, total marks, upload the exam paper PDF and (optionally) the marking scheme PDF → Create. Copy the student link and share it. On the exam's "Results" page, click a student's name to see their mark and Gemini's per-question feedback; a "Grade now"/"Regrade" button lets you (re)trigger grading manually if it's stuck on "Awaiting grading" or "Grading failed".

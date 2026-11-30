@@ -1,7 +1,10 @@
 import { X, RefreshCw } from 'lucide-react'
+import { GRADING_MODE } from '../utils/theoryStorage'
+
+const IS_CLAUDE = GRADING_MODE === 'claude'
 
 const STATUS_LABEL = {
-  pending: 'Awaiting grading',
+  pending: IS_CLAUDE ? 'Queued — Claude grades pending papers every hour' : 'Awaiting grading',
   grading: 'Grading…',
   graded: 'Graded',
   error: 'Grading failed',
@@ -30,11 +33,19 @@ export default function TheoryResultReview({ submission, onClose, onRegrade, reg
           <div className="flex items-center gap-2">
             <button
               onClick={() => onRegrade(submission.id)}
-              disabled={regrading || submission.status === 'grading'}
+              disabled={regrading || submission.status === 'grading' || (IS_CLAUDE && submission.status === 'pending')}
               className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${regrading ? 'animate-spin' : ''}`} />
-              {submission.status === 'graded' ? 'Regrade' : 'Grade now'}
+              {IS_CLAUDE
+                ? submission.status === 'pending'
+                  ? 'Queued'
+                  : submission.status === 'graded'
+                    ? 'Regrade next run'
+                    : 'Retry next run'
+                : submission.status === 'graded'
+                  ? 'Regrade'
+                  : 'Grade now'}
             </button>
             <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
               <X className="h-5 w-5" />
@@ -52,8 +63,10 @@ export default function TheoryResultReview({ submission, onClose, onRegrade, reg
           {(submission.status === 'pending' || submission.status === 'grading') && !feedback && (
             <p className="py-8 text-center text-sm text-slate-500">
               {submission.status === 'grading'
-                ? 'Gemini is grading this answer sheet now — check back shortly.'
-                : "This submission hasn't been graded yet. Click \"Grade now\" above."}
+                ? 'This answer sheet is being graded now — check back shortly.'
+                : IS_CLAUDE
+                  ? "This submission is queued. Claude checks for pending papers every hour and will grade it on its next run."
+                  : "This submission hasn't been graded yet. Click \"Grade now\" above."}
             </p>
           )}
 
