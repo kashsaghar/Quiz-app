@@ -13,6 +13,14 @@
 -- 'pending' -- it can never write marks.
 -- ============================================================================
 
+-- The grader connects with the project's secret (service_role) key. Newer
+-- Supabase projects don't give service_role table privileges automatically,
+-- so grant exactly what the grader needs: read exams, read/update
+-- submissions.
+grant usage on schema public to service_role;
+grant select on public.theory_exams to service_role;
+grant select, update on public.theory_submissions to service_role;
+
 create or replace function public.request_theory_regrade(p_submission_id uuid)
 returns void
 language plpgsql
