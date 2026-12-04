@@ -96,6 +96,12 @@ Visit `http://localhost:5173`, sign up as a teacher, and create your first quiz.
 
 Already deployed — Supabase's free tier (500MB database, 50k monthly active users, unlimited API requests) hosts the Postgres DB, Auth, and RLS policies with no separate step. There's nothing else to deploy.
 
+### Link previews (WhatsApp, iMessage, Messenger, Slack, etc.)
+
+When a teacher shares a quiz or theory exam link, [`middleware.js`](./middleware.js) (Vercel Edge Middleware, picked up automatically on deploy — no config needed) makes the link preview show the `public/og-logo.png` logo and the quiz/exam's own title, instead of the generic site title.
+
+It works by checking the request's `User-Agent`: a normal browser is untouched and loads the app as usual. A known link-preview bot (WhatsApp, Facebook/Messenger, iMessage, Telegram, Slack, Discord, etc.) instead gets a tiny plain-HTML page with the right Open Graph tags — since those bots only ever read `<head>` meta tags and never run the app's JavaScript, this is the only way to give each link its own title/image. The quiz/exam title is read straight from the public `quizzes`/`theory_exams` tables (same data a student already sees by opening the link), so no new secrets or permissions are needed.
+
 ## Using the app
 
 **As a teacher:** Sign up → Dashboard → "New Quiz" → upload a `.pdf`/`.txt` or paste text → the parser detects numbered questions (`1.`, `2.`), options (`A)`–`D)` or `a.`–`d.`), and an answer key (`Answers: 1-A, 2-C` or inline `Answer: B`) → review/edit/add/delete questions and confirm each correct answer → set title & time limit → Save. Copy the student link from the dashboard and share it.
