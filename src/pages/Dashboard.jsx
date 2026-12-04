@@ -4,6 +4,7 @@ import { Plus, Copy, Check, BarChart3, LogOut, GraduationCap, Clock, Users, Penc
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
+import AvailabilityControl from '../components/AvailabilityControl'
 
 export default function Dashboard() {
   const { user, signOut } = useAuth()
@@ -12,6 +13,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [copiedId, setCopiedId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
+  const [savingAvailabilityId, setSavingAvailabilityId] = useState(null)
 
   // Theory exams are a separate feature from MCQ quizzes above -- their own
   // state/fetch/UI section, kept deliberately independent so nothing here
@@ -20,6 +22,7 @@ export default function Dashboard() {
   const [theoryLoading, setTheoryLoading] = useState(true)
   const [copiedTheoryId, setCopiedTheoryId] = useState(null)
   const [deletingTheoryId, setDeletingTheoryId] = useState(null)
+  const [savingTheoryAvailabilityId, setSavingTheoryAvailabilityId] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -27,7 +30,7 @@ export default function Dashboard() {
     async function loadTheoryExams() {
       const { data: examRows, error } = await supabase
         .from('theory_exams')
-        .select('id, title, total_marks, created_at')
+        .select('id, title, total_marks, created_at, is_open, opens_at')
         .eq('teacher_id', user.id)
         .order('created_at', { ascending: false })
 
@@ -79,13 +82,22 @@ export default function Dashboard() {
     setDeletingTheoryId(null)
   }
 
+  const updateTheoryAvailability = async (exam, patch) => {
+    setSavingTheoryAvailabilityId(exam.id)
+    const { error } = await supabase.from('theory_exams').update(patch).eq('id', exam.id)
+    if (!error) {
+      setTheoryExams((prev) => prev.map((e) => (e.id === exam.id ? { ...e, ...patch } : e)))
+    }
+    setSavingTheoryAvailabilityId(null)
+  }
+
   useEffect(() => {
     let active = true
 
     async function load() {
       const { data: quizRows, error } = await supabase
         .from('quizzes')
-        .select('id, title, time_limit_minutes, created_at')
+        .select('id, title, time_limit_minutes, created_at, is_open, opens_at')
         .eq('teacher_id', user.id)
         .order('created_at', { ascending: false })
 
@@ -135,6 +147,15 @@ export default function Dashboard() {
       setQuizzes((prev) => prev.filter((q) => q.id !== quiz.id))
     }
     setDeletingId(null)
+  }
+
+  const updateQuizAvailability = async (quiz, patch) => {
+    setSavingAvailabilityId(quiz.id)
+    const { error } = await supabase.from('quizzes').update(patch).eq('id', quiz.id)
+    if (!error) {
+      setQuizzes((prev) => prev.map((q) => (q.id === quiz.id ? { ...q, ...patch } : q)))
+    }
+    setSavingAvailabilityId(null)
   }
 
   const handleSignOut = async () => {
@@ -232,6 +253,11 @@ export default function Dashboard() {
                     <Trash2 className="h-3.5 w-3.5" /> {deletingId === quiz.id ? 'Deleting…' : 'Delete'}
                   </button>
                 </div>
+                <AvailabilityControl
+                  item={quiz}
+                  saving={savingAvailabilityId === quiz.id}
+                  onSave={(patch) => updateQuizAvailability(quiz, patch)}
+                />
               </div>
             ))}
           </div>
@@ -308,6 +334,11 @@ export default function Dashboard() {
                     <Trash2 className="h-3.5 w-3.5" /> {deletingTheoryId === exam.id ? 'Deleting…' : 'Delete'}
                   </button>
                 </div>
+                <AvailabilityControl
+                  item={exam}
+                  saving={savingTheoryAvailabilityId === exam.id}
+                  onSave={(patch) => updateTheoryAvailability(exam, patch)}
+                />
               </div>
             ))}
           </div>

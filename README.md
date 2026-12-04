@@ -102,6 +102,14 @@ When a teacher shares a quiz or theory exam link, [`middleware.js`](./middleware
 
 It works by checking the request's `User-Agent`: a normal browser is untouched and loads the app as usual. A known link-preview bot (WhatsApp, Facebook/Messenger, iMessage, Telegram, Slack, Discord, etc.) instead gets a tiny plain-HTML page with the right Open Graph tags — since those bots only ever read `<head>` meta tags and never run the app's JavaScript, this is the only way to give each link its own title/image. The quiz/exam title is read straight from the public `quizzes`/`theory_exams` tables (same data a student already sees by opening the link), so no new secrets or permissions are needed.
 
+### Scheduling (open/close a quiz or theory exam)
+
+Every quiz and theory exam has an open/closed status and an optional opening time, controlled from the Dashboard card ("Close" / "Open now" / "Schedule" — pick a date & time and it opens automatically). A quiz/exam is only visible to students once it's both **open** and **past its scheduled time (if any)**; until then, the student link shows a "hasn't started yet" message instead of the quiz/exam.
+
+This is enforced in the database (see [`supabase/scheduling.sql`](./supabase/scheduling.sql)), not just hidden in the UI — the questions table and the theory exam's paper are unreadable by anyone but the owning teacher until the quiz/exam is actually open, and the grading RPCs refuse a submission for one that isn't. New quizzes/exams default to open immediately, so nothing changes unless a teacher explicitly closes or schedules one.
+
+Run `supabase/scheduling.sql` once in the SQL Editor, after `schema.sql` and `theory_schema.sql`, to enable this (no Vercel env vars or redeploy needed for it — it's pure database).
+
 ## Using the app
 
 **As a teacher:** Sign up → Dashboard → "New Quiz" → upload a `.pdf`/`.txt` or paste text → the parser detects numbered questions (`1.`, `2.`), options (`A)`–`D)` or `a.`–`d.`), and an answer key (`Answers: 1-A, 2-C` or inline `Answer: B`) → review/edit/add/delete questions and confirm each correct answer → set title & time limit → Save. Copy the student link from the dashboard and share it.

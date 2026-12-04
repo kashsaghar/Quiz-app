@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import { loadProgress, saveProgress } from '../../utils/studentProgress'
+import { isAvailable } from '../../utils/availability'
 import Spinner from '../../components/Spinner'
 import RegistrationGate from './RegistrationGate'
 import ActiveTest from './ActiveTest'
@@ -10,7 +11,7 @@ import SubmittedScreen from './SubmittedScreen'
 export default function StudentQuizPage() {
   const { quizId } = useParams()
 
-  const [phase, setPhase] = useState('loading') // loading | not_found | register | active | submitted | error
+  const [phase, setPhase] = useState('loading') // loading | not_found | not_started | register | active | submitted | error
   const [quiz, setQuiz] = useState(null)
   const [questions, setQuestions] = useState([])
 
@@ -29,12 +30,24 @@ export default function StudentQuizPage() {
     async function load() {
       const { data: quizRow, error: quizError } = await supabase
         .from('quizzes')
-        .select('id, title, time_limit_minutes')
+        .select('id, title, time_limit_minutes, is_open, opens_at')
         .eq('id', quizId)
         .single()
 
       if (quizError || !quizRow) {
         if (active) setPhase('not_found')
+        return
+      }
+
+      if (!active) return
+      setQuiz(quizRow)
+
+      // Already fully submitted -- show the confirmation regardless of the
+      // quiz's current open/closed status (the title alone is always public).
+      const saved = loadProgress(quizId)
+      if (saved?.submitted) {
+        setStudentName(saved.studentName)
+        setPhase('submitted')
         return
       }
 
@@ -46,15 +59,18 @@ export default function StudentQuizPage() {
 
       if (questionsError || !active) return
 
-      if (!active) return
-      setQuiz(quizRow)
+      // RLS hides question rows entirely while the quiz is closed/not yet
+      // open (see supabase/scheduling.sql), so an empty result here means
+      // either it never opened, or the teacher closed it after this student
+      // had already started.
+      if (questionRows.length === 0 && !isAvailable(quizRow)) {
+        setPhase('not_started')
+        return
+      }
+
       setQuestions(questionRows)
 
-      const saved = loadProgress(quizId)
-      if (saved?.submitted) {
-        setStudentName(saved.studentName)
-        setPhase('submitted')
-      } else if (saved?.studentName && saved?.endTime) {
+      if (saved?.studentName && saved?.endTime) {
         setStudentName(saved.studentName)
         setRollNumber(saved.rollNumber || '')
         setAnswers(saved.answers || {})
@@ -128,6 +144,19 @@ export default function StudentQuizPage() {
     return (
       <div className="flex min-h-screen items-center justify-center px-4 text-center">
         <p className="text-slate-600">This quiz link is invalid or no longer exists.</p>
+      </div>
+    )
+  }
+
+  if (phase === 'not_started') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-4 text-center">
+        <h1 className="text-lg font-semibold text-slate-900">{quiz.title}</h1>
+        <p className="text-slate-600">
+          {quiz.opens_at && new Date(quiz.opens_at) > new Date()
+            ? `This quiz hasn't started yet. It opens on ${new Date(quiz.opens_at).toLocaleString()}.`
+            : "This quiz hasn't started yet. Check back soon."}
+        </p>
       </div>
     )
   }

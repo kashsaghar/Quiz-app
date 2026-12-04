@@ -3,13 +3,14 @@ import { useParams } from 'react-router-dom'
 import { Download, Upload, FileText, ClipboardList } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { uploadStudentAnswerSheet, triggerGrading } from '../../utils/theoryStorage'
+import { isAvailable } from '../../utils/availability'
 import Spinner from '../../components/Spinner'
 import SubmittedScreen from './SubmittedScreen'
 
 export default function TheoryExamPage() {
   const { examId } = useParams()
 
-  const [phase, setPhase] = useState('loading') // loading | not_found | register | submitting | submitted
+  const [phase, setPhase] = useState('loading') // loading | not_found | not_started | register | submitting | submitted
   const [exam, setExam] = useState(null)
 
   const [name, setName] = useState('')
@@ -23,7 +24,7 @@ export default function TheoryExamPage() {
     async function load() {
       const { data, error: examError } = await supabase
         .from('theory_exams')
-        .select('id, title, total_marks, exam_paper_url')
+        .select('id, title, total_marks, exam_paper_url, is_open, opens_at')
         .eq('id', examId)
         .single()
 
@@ -34,7 +35,7 @@ export default function TheoryExamPage() {
 
       if (active) {
         setExam(data)
-        setPhase('register')
+        setPhase(isAvailable(data) ? 'register' : 'not_started')
       }
     }
 
@@ -83,6 +84,19 @@ export default function TheoryExamPage() {
     return (
       <div className="flex min-h-screen items-center justify-center px-4 text-center">
         <p className="text-slate-600">This exam link is invalid or no longer exists.</p>
+      </div>
+    )
+  }
+
+  if (phase === 'not_started') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-4 text-center">
+        <h1 className="text-lg font-semibold text-slate-900">{exam.title}</h1>
+        <p className="text-slate-600">
+          {exam.opens_at && new Date(exam.opens_at) > new Date()
+            ? `This exam hasn't started yet. It opens on ${new Date(exam.opens_at).toLocaleString()}.`
+            : "This exam hasn't started yet. Check back soon."}
+        </p>
       </div>
     )
   }
