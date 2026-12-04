@@ -11,6 +11,7 @@ const EditQuiz = lazy(() => import('./pages/EditQuiz'))
 const QuizResults = lazy(() => import('./pages/QuizResults'))
 const StudentQuizPage = lazy(() => import('./pages/student/StudentQuizPage'))
 const CreateTheoryExam = lazy(() => import('./pages/CreateTheoryExam'))
+const EditTheoryExam = lazy(() => import('./pages/EditTheoryExam'))
 const TheoryExamResults = lazy(() => import('./pages/TheoryExamResults'))
 const TheoryExamPage = lazy(() => import('./pages/student/TheoryExamPage'))
 
@@ -66,6 +67,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <CreateTheoryExam />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/theory/:examId/edit"
+              element={
+                <ProtectedRoute>
+                  <EditTheoryExam />
                 </ProtectedRoute>
               }
             />

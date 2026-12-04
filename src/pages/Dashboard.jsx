@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Copy, Check, BarChart3, LogOut, GraduationCap, Clock, Users, Pencil, FileText } from 'lucide-react'
+import { Plus, Copy, Check, BarChart3, LogOut, GraduationCap, Clock, Users, Pencil, FileText, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
@@ -11,6 +11,7 @@ export default function Dashboard() {
   const [quizzes, setQuizzes] = useState([])
   const [loading, setLoading] = useState(true)
   const [copiedId, setCopiedId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
 
   // Theory exams are a separate feature from MCQ quizzes above -- their own
   // state/fetch/UI section, kept deliberately independent so nothing here
@@ -18,6 +19,7 @@ export default function Dashboard() {
   const [theoryExams, setTheoryExams] = useState([])
   const [theoryLoading, setTheoryLoading] = useState(true)
   const [copiedTheoryId, setCopiedTheoryId] = useState(null)
+  const [deletingTheoryId, setDeletingTheoryId] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -63,6 +65,20 @@ export default function Dashboard() {
     setTimeout(() => setCopiedTheoryId(null), 1500)
   }
 
+  const deleteTheoryExam = async (exam) => {
+    const confirmed = window.confirm(
+      `Delete "${exam.title}"? This permanently deletes the exam and all ${exam.submissionCount} student submission${exam.submissionCount === 1 ? '' : 's'}. This cannot be undone.`
+    )
+    if (!confirmed) return
+
+    setDeletingTheoryId(exam.id)
+    const { error } = await supabase.from('theory_exams').delete().eq('id', exam.id)
+    if (!error) {
+      setTheoryExams((prev) => prev.filter((e) => e.id !== exam.id))
+    }
+    setDeletingTheoryId(null)
+  }
+
   useEffect(() => {
     let active = true
 
@@ -105,6 +121,20 @@ export default function Dashboard() {
     navigator.clipboard.writeText(url)
     setCopiedId(quizId)
     setTimeout(() => setCopiedId(null), 1500)
+  }
+
+  const deleteQuiz = async (quiz) => {
+    const confirmed = window.confirm(
+      `Delete "${quiz.title}"? This permanently deletes the quiz and all ${quiz.submissionCount} student submission${quiz.submissionCount === 1 ? '' : 's'}. This cannot be undone.`
+    )
+    if (!confirmed) return
+
+    setDeletingId(quiz.id)
+    const { error } = await supabase.from('quizzes').delete().eq('id', quiz.id)
+    if (!error) {
+      setQuizzes((prev) => prev.filter((q) => q.id !== quiz.id))
+    }
+    setDeletingId(null)
   }
 
   const handleSignOut = async () => {
@@ -187,12 +217,21 @@ export default function Dashboard() {
                     <BarChart3 className="h-3.5 w-3.5" /> Results
                   </Link>
                 </div>
-                <Link
-                  to={`/quiz/${quiz.id}/edit`}
-                  className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  <Pencil className="h-3.5 w-3.5" /> Edit Quiz
-                </Link>
+                <div className="mt-2 flex gap-2">
+                  <Link
+                    to={`/quiz/${quiz.id}/edit`}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit Quiz
+                  </Link>
+                  <button
+                    onClick={() => deleteQuiz(quiz)}
+                    disabled={deletingId === quiz.id}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-200 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> {deletingId === quiz.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -253,6 +292,21 @@ export default function Dashboard() {
                   >
                     <BarChart3 className="h-3.5 w-3.5" /> Results
                   </Link>
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <Link
+                    to={`/theory/${exam.id}/edit`}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit Exam
+                  </Link>
+                  <button
+                    onClick={() => deleteTheoryExam(exam)}
+                    disabled={deletingTheoryId === exam.id}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-200 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> {deletingTheoryId === exam.id ? 'Deleting…' : 'Delete'}
+                  </button>
                 </div>
               </div>
             ))}

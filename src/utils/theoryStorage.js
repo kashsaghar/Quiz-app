@@ -33,6 +33,40 @@ export async function uploadTheoryExamFiles(examId, examPaperFile, markingScheme
   if (updateError) throw updateError
 }
 
+// Updates an existing theory exam's files. Unlike uploadTheoryExamFiles
+// (used at creation, where the exam paper is always provided), every piece
+// here is optional -- the teacher may only be changing the title/marks, or
+// replacing just one file, or removing the marking scheme entirely.
+export async function updateTheoryExamFiles(examId, { examPaperFile, markingSchemeFile, removeMarkingScheme } = {}) {
+  const updates = {}
+
+  if (examPaperFile) {
+    const examPaperPath = `${examId}/paper.pdf`
+    const { error: paperError } = await supabase.storage
+      .from('exam-papers')
+      .upload(examPaperPath, examPaperFile, { contentType: 'application/pdf', upsert: true })
+    if (paperError) throw paperError
+    const { data: publicUrlData } = supabase.storage.from('exam-papers').getPublicUrl(examPaperPath)
+    updates.exam_paper_url = publicUrlData.publicUrl
+  }
+
+  if (markingSchemeFile) {
+    const markingSchemePath = `${examId}/scheme.pdf`
+    const { error: schemeError } = await supabase.storage
+      .from('marking-schemes')
+      .upload(markingSchemePath, markingSchemeFile, { contentType: 'application/pdf', upsert: true })
+    if (schemeError) throw schemeError
+    updates.marking_scheme_path = markingSchemePath
+  } else if (removeMarkingScheme) {
+    updates.marking_scheme_path = null
+  }
+
+  if (Object.keys(updates).length === 0) return
+
+  const { error: updateError } = await supabase.from('theory_exams').update(updates).eq('id', examId)
+  if (updateError) throw updateError
+}
+
 // Uploads a student's worked answer sheet and attaches it to their
 // submission row via the attach_theory_answer_sheet() RPC (the only way the
 // answer_sheet_path column can be written from the client).
