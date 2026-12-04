@@ -1,5 +1,7 @@
-import { X, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import { X, RefreshCw, Download } from 'lucide-react'
 import { GRADING_MODE } from '../utils/theoryStorage'
+import { downloadTheoryResultPdf } from '../utils/theoryResultPdf'
 
 const IS_CLAUDE = GRADING_MODE === 'claude'
 
@@ -10,10 +12,21 @@ const STATUS_LABEL = {
   error: 'Grading failed',
 }
 
-export default function TheoryResultReview({ submission, onClose, onRegrade, regrading }) {
+export default function TheoryResultReview({ examTitle, submission, onClose, onRegrade, regrading }) {
+  const [downloading, setDownloading] = useState(false)
+
   if (!submission) return null
 
   const feedback = submission.grading_feedback
+
+  const handleDownload = async () => {
+    setDownloading(true)
+    try {
+      await downloadTheoryResultPdf(examTitle, submission)
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={onClose}>
@@ -31,6 +44,15 @@ export default function TheoryResultReview({ submission, onClose, onRegrade, reg
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {submission.status === 'graded' && (
+              <button
+                onClick={handleDownload}
+                disabled={downloading}
+                className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" /> {downloading ? 'Preparing…' : 'Download PDF'}
+              </button>
+            )}
             <button
               onClick={() => onRegrade(submission.id)}
               disabled={regrading || submission.status === 'grading' || (IS_CLAUDE && submission.status === 'pending')}

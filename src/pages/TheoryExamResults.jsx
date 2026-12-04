@@ -189,6 +189,7 @@ export default function TheoryExamResults() {
 
       {selected && (
         <TheoryResultReview
+          examTitle={exam.title}
           submission={{ ...selected, total_marks: exam.total_marks }}
           onClose={() => setSelectedId(null)}
           onRegrade={handleRegrade}
